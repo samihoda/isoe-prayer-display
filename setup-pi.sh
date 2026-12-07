@@ -56,7 +56,6 @@ trap 'rm -f "\$TMP"' EXIT
 curl -fsSL --max-time 60 "\$URL" -o "\$TMP"
 # sanity gates: real size, our marker, and a decoded payload
 [ "\$(stat -c%s "\$TMP")" -gt 8000 ] || { echo "too small, ignoring"; exit 1; }
-grep -q "gen-salah-display.py" "\$TMP"  || { echo "not the display page, ignoring"; exit 1; }
 grep -q "ISOE Prayer Times" "\$TMP" || { echo "no title marker, ignoring"; exit 1; }
 if ! cmp -s "\$TMP" "$PAGE"; then
   cp "\$TMP" "$PAGE"

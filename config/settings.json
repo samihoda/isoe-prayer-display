@@ -1,0 +1,15 @@
+{
+  "name": "Eastvale, CA",
+  "latitude": 33.9625,
+  "longitude": -117.5628,
+  "timezone": "America/Los_Angeles",
+  "method": "ISNA",
+  "fajr_angle": 15,
+  "isha_angle": 15,
+  "asr_shadow_factor": 2,
+  "dhuhr_margin_minutes": 1,
+  "maghrib_margin_minutes": 1,
+  "maghrib_iqamah_after_adhan_minutes": 8,
+  "jumuah": "13:10",
+  "jumuah_place": "Eastvale Community Center"
+}

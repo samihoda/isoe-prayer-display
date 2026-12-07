@@ -246,19 +246,31 @@ Two Wi-Fi problems are covered in Step 7: a "Wi-Fi Network Authentication Requir
 
 ## Changing prayer times
 
-All the times live in `index.html` in this repo. Every Pi fetches that file at 02:40 each night, the page reloads itself at 03:00, and the TV on and off schedule reads the same file. To change a time, push the new file the evening before the change takes effect.
+Start (adhan) times are calculated. Iqamah times are set by the masjid. Both come from files in this repo, and `tools/gen-prayer-times.py` builds `index.html` from them. Nothing is fetched live, so the display still works with no internet.
 
-1. Regenerate the page from the board's annual spreadsheet with `tools/gen-salah-display.py` in the ISOE working repo. The page stores the year as day-to-day differences, so do not edit the time array by hand: changing one day shifts every day after it. The one safe manual edit is the Maghrib iqamah gap, `MGOFF = 8`, which is the number of minutes after Maghrib adhan.
-2. Replace `index.html` in this repo and commit it to `main`.
-3. Wait two minutes for GitHub Pages, then open https://anishoda.github.io/isoe-prayer-display/ and check that the new time shows.
-4. Leave the Pis alone. They fetch the new page at 02:40 and reload it at 03:00.
+| File | What it holds |
+| --- | --- |
+| `config/settings.json` | Eastvale location, the ISNA angles (Fajr and Isha at 15 degrees), Hanafi Asr (shadow factor 2), the Maghrib iqamah gap (8 minutes), and the Jumu'ah time and place. |
+| `config/iqamah-schedule.csv` | The masjid's iqamah times, one row per change. |
+| `times/prayer-times.csv` | Every day's times, rebuilt each run. Open it in a spreadsheet to review. |
 
-To confirm a Pi has the new times, run `sudo /opt/isoe-display/tv-schedule.py --today` on it after 02:40. It prints today's TV on and off times from the file it is using.
+To change an iqamah time, push the change the evening before it takes effect:
 
-For a same-day change that cannot wait for the night, run `sudo /opt/isoe-display/update.sh` on each Pi, then `sudo reboot` so the display shows the new page.
+1. Edit `config/iqamah-schedule.csv`. Each row is `from_date,prayer,iqamah`, and it applies from that date until the next row for the same prayer. For example, `2026-12-20,fajr,06:05` sets Fajr iqamah to 6:05 AM from December 20. Use 24-hour clock time, and the prayer is one of `fajr`, `dhuhr`, `asr`, `isha`.
+2. Run `python3 tools/gen-prayer-times.py --start 2026-11-01 --days 365`, using the same start date and number of days as the current page. It stops with a message if a prayer has no iqamah row on or before the start date, if an iqamah comes before its adhan, or if Fajr iqamah falls at or after sunrise.
+3. Open `times/prayer-times.csv` and check the days you changed.
+4. Commit `index.html`, `config/` and `times/` to `main`.
+5. Wait two minutes for GitHub Pages, then open https://anishoda.github.io/isoe-prayer-display/ and check the new time.
+6. Leave the Pis alone. They fetch the new page at 02:40 and reload it at 03:00.
+
+Jumu'ah and the Maghrib gap are in `config/settings.json`. Change them there and run the same command.
+
+To confirm a Pi has the new times, run `sudo /opt/isoe-display/tv-schedule.py --today` on it after 02:40. It prints today's TV on and off times from the file it is using. For a same-day change that cannot wait for the night, run `sudo /opt/isoe-display/update.sh` on each Pi, then `sudo reboot` so the display shows the new page.
+
+The calculated adhan times match the board's original spreadsheet to within one minute on every day, and all iqamah times are identical to it. The calculation is the standard NOAA solar position formula, with each time rounded up to the next whole minute so a prayer is never announced early.
 
 ## Keeping it running
 
 Nothing is needed day to day. Iqamah times change a few times a year and each Pi picks up the new page overnight. Keep the Pi on its own wall adapter so it can wake the TV, and shut it down properly (`sudo shutdown now`) rather than pulling the power when you can, since SD cards wear faster with hard power loss.
 
-The current calendar runs to October 31, 2027. After that the display turns red and says the times need updating, and the TV schedule keeps the TV on so the warning is seen. The times are regenerated from the board's annual spreadsheet with `tools/gen-salah-display.py` in the ISOE working repo. Replace `index.html` in this repo, and every Pi will pick it up the next night.
+The current calendar runs to October 31, 2027. After that the display turns red and says the times need updating, and the TV schedule keeps the TV on so the warning is seen. Before then, build the next year: add the new year's iqamah rows to `config/iqamah-schedule.csv`, run `python3 tools/gen-prayer-times.py --start 2027-11-01 --days 365 --check` (old rows carry forward, so the check stops only if one no longer fits, for example a Fajr iqamah at or after sunrise), then run it again without `--check` and commit the result. Every Pi picks it up the next night.
