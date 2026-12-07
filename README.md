@@ -2,7 +2,7 @@
 
 Full-screen prayer times board for the Islamic Society of Eastvale musallah, and a complete guide to running it on a TV with a Raspberry Pi 4.
 
-**Live:** https://anishoda.github.io/isoe-prayer-display/
+**Live:** https://samihoda.github.io/isoe-prayer-display/
 
 A Raspberry Pi 4 boots straight into the page full screen, with no keyboard or remote needed. The page is a single self-contained file, so it keeps working if the wifi drops: the whole annual prayer calendar is built into it. That is deliberate, because a prayer display that goes blank during Fajr is worse than a printed sheet.
 
@@ -76,7 +76,7 @@ Go to System Options, then Boot / Auto Login, then Desktop Autologin. Finish, an
 Download the setup script from this repo and check that it arrived:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/anishoda/isoe-prayer-display/main/setup-pi.sh -o setup-pi.sh
+curl -fsSL https://raw.githubusercontent.com/samihoda/isoe-prayer-display/main/setup-pi.sh -o setup-pi.sh
 chmod +x setup-pi.sh
 ls -l setup-pi.sh
 ```
@@ -84,13 +84,13 @@ ls -l setup-pi.sh
 Then run it. For a horizontal TV:
 
 ```
-sudo ./setup-pi.sh https://anishoda.github.io/isoe-prayer-display/
+sudo ./setup-pi.sh https://samihoda.github.io/isoe-prayer-display/
 ```
 
 For a vertical TV, add the rotation value you chose (`90` or `270`):
 
 ```
-sudo ROTATE=90 ./setup-pi.sh https://anishoda.github.io/isoe-prayer-display/
+sudo ROTATE=90 ./setup-pi.sh https://samihoda.github.io/isoe-prayer-display/
 ```
 
 For the light theme, put the URL in quotes and add `?theme=light` at the end. After it finishes, reboot with `sudo reboot`.
@@ -260,12 +260,21 @@ To change an iqamah time, push the change the evening before it takes effect:
 2. Run `python3 tools/gen-prayer-times.py --start 2026-11-01 --days 365`, using the same start date and number of days as the current page. It stops with a message if a prayer has no iqamah row on or before the start date, if an iqamah comes before its adhan, or if Fajr iqamah falls at or after sunrise.
 3. Open `times/prayer-times.csv` and check the days you changed.
 4. Commit `index.html`, `config/` and `times/` to `main`.
-5. Wait two minutes for GitHub Pages, then open https://anishoda.github.io/isoe-prayer-display/ and check the new time.
+5. Wait two minutes for GitHub Pages, then open https://samihoda.github.io/isoe-prayer-display/ and check the new time.
 6. Leave the Pis alone. They fetch the new page at 02:40 and reload it at 03:00.
 
 Jumu'ah and the Maghrib gap are in `config/settings.json`. Change them there and run the same command.
 
 To confirm a Pi has the new times, run `sudo /opt/isoe-display/tv-schedule.py --today` on it after 02:40. It prints today's TV on and off times from the file it is using. For a same-day change that cannot wait for the night, run `sudo /opt/isoe-display/update.sh` on each Pi, then `sudo reboot` so the display shows the new page.
+
+To point a Pi that is already installed at a different page address, change the address in its update script and run the update once:
+
+```
+sudo sed -i 's#anishoda.github.io#samihoda.github.io#' /opt/isoe-display/update.sh
+sudo /opt/isoe-display/update.sh
+```
+
+It should print "updated from" followed by the new address. If it prints an error, the new page is not published yet and the Pi keeps showing its current copy.
 
 The calculated adhan times match the board's original spreadsheet to within one minute on every day, and all iqamah times are identical to it. The calculation is the standard NOAA solar position formula, with each time rounded up to the next whole minute so a prayer is never announced early.
 
