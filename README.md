@@ -69,7 +69,16 @@ Repeat after the reboot until nothing is left to upgrade. Then check the Pi 4 bo
 sudo raspi-config
 ```
 
-Go to System Options, then Boot / Auto Login, then Desktop Autologin. Finish, and answer No when it offers to reboot.
+Go to System Options, then Boot, and choose **B2 Desktop**. (On older versions of Raspberry Pi OS the entry is called Desktop Autologin.) It returns to the menu with no further question. Finish, and answer No when it offers to reboot.
+
+Then check that it took:
+
+```
+systemctl get-default
+sudo grep -r -i autologin /etc/lightdm/
+```
+
+The first should print `graphical.target`. The second should show `autologin-user=` followed by your username. If the second prints nothing, open System Options again and turn on Auto Login.
 
 ## Step 5. Install the display
 
