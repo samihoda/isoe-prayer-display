@@ -244,6 +244,19 @@ Vizio documents CEC on all three models, but standby, wake after several hours a
 
 Two Wi-Fi problems are covered in Step 7: a "Wi-Fi Network Authentication Required" box that covers the display after a restart, and a Pi that drops off Raspberry Pi Connect. Both come from the Wi-Fi password not being stored in the connection profile.
 
+## Changing prayer times
+
+All the times live in `index.html` in this repo. Every Pi fetches that file at 02:40 each night, the page reloads itself at 03:00, and the TV on and off schedule reads the same file. To change a time, push the new file the evening before the change takes effect.
+
+1. Regenerate the page from the board's annual spreadsheet with `tools/gen-salah-display.py` in the ISOE working repo. The page stores the year as day-to-day differences, so do not edit the time array by hand: changing one day shifts every day after it. The one safe manual edit is the Maghrib iqamah gap, `MGOFF = 8`, which is the number of minutes after Maghrib adhan.
+2. Replace `index.html` in this repo and commit it to `main`.
+3. Wait two minutes for GitHub Pages, then open https://anishoda.github.io/isoe-prayer-display/ and check that the new time shows.
+4. Leave the Pis alone. They fetch the new page at 02:40 and reload it at 03:00.
+
+To confirm a Pi has the new times, run `sudo /opt/isoe-display/tv-schedule.py --today` on it after 02:40. It prints today's TV on and off times from the file it is using.
+
+For a same-day change that cannot wait for the night, run `sudo /opt/isoe-display/update.sh` on each Pi, then `sudo reboot` so the display shows the new page.
+
 ## Keeping it running
 
 Nothing is needed day to day. Iqamah times change a few times a year and each Pi picks up the new page overnight. Keep the Pi on its own wall adapter so it can wake the TV, and shut it down properly (`sudo shutdown now`) rather than pulling the power when you can, since SD cards wear faster with hard power loss.
