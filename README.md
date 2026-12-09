@@ -188,6 +188,26 @@ echo "(sleep 8; pkill -f 'lwrespawn /usr/bin/wf-panel-pi'; pkill -x wf-panel-pi)
 
 To get logs if the Wi-Fi ever drops, make the journal persistent: `sudo mkdir -p /var/log/journal && sudo systemctl restart systemd-journald`. A network cable avoids Wi-Fi problems altogether, so use one wherever the TV has a jack nearby.
 
+To add another Wi-Fi network, such as a backup hotspot, save it as its own connection with a lower priority than `isoe-wifi`. The Pi uses it only when the masjid network is not available. List what the Pi can see first, then add it:
+
+```
+nmcli device wifi list
+sudo nmcli connection add type wifi ifname wlan0 con-name "SECOND-NETWORK" ssid "SSID NAME" wifi-sec.key-mgmt wpa-psk wifi-sec.psk 'PASSWORD' wifi-sec.psk-flags 0 connection.autoconnect yes connection.autoconnect-retries 0 connection.autoconnect-priority 50
+```
+
+- Priority: higher numbers win. `isoe-wifi` is 100, so the masjid network stays first. Use a different number for each extra network to rank them.
+- Keep the single quotes around the password if it has special characters.
+- Hidden network: add `802-11-wireless.hidden yes`. Open network with no password: leave out all the `wifi-sec` options. Networks with a login page, and company or school networks that need a username, will not work on the kiosk.
+
+To list or remove saved networks:
+
+```
+nmcli -f NAME,ACTIVE,AUTOCONNECT-PRIORITY connection show
+sudo nmcli connection delete "SECOND-NETWORK"
+```
+
+Do not run `nmcli connection up` for a new network while you are connected through Raspberry Pi Connect over the masjid Wi-Fi. If the password is wrong or the network is out of range, the Pi switches away from the working connection and you lose remote access. Just add it, and test it while you are standing at the Pi.
+
 ## Step 8. TV settings
 
 Set these in the TV menu. The Vizio E48-C2 and E50-C1 use Menu, System, CEC, Enable. On the VQD55R-1004, look for CEC Device Control. If the menu offers One Touch Play or Input at Power On set to Last Used, turn them on.
