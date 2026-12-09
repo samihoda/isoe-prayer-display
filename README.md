@@ -186,7 +186,7 @@ The password box is shown by the desktop panel (`wf-panel-pi`), which acts as Ne
 echo "(sleep 8; pkill -f 'lwrespawn /usr/bin/wf-panel-pi'; pkill -x wf-panel-pi) &" >> ~/.config/labwc/autostart
 ```
 
-To get logs if the Wi-Fi ever drops, make the journal persistent: `sudo mkdir -p /var/log/journal && sudo systemctl restart systemd-journald`. A network cable avoids Wi-Fi problems altogether, so use one wherever the TV has a jack nearby.
+To get logs if the Wi-Fi ever drops, make the journal persistent: `sudo mkdir -p /etc/systemd/journald.conf.d /var/log/journal && printf '[Journal]\nStorage=persistent\n' | sudo tee /etc/systemd/journald.conf.d/persistent.conf && sudo systemctl restart systemd-journald`. A network cable avoids Wi-Fi problems altogether, so use one wherever the TV has a jack nearby.
 
 To add another Wi-Fi network, such as a backup hotspot, save it as its own connection with a lower priority than `isoe-wifi`. The Pi uses it only when the masjid network is not available. List what the Pi can see first, then add it:
 
@@ -272,6 +272,34 @@ Vizio documents CEC on all three models, but standby, wake after several hours a
 | Red "times need updating" screen | The annual calendar ran out. See Keeping it running. |
 
 Two Wi-Fi problems are covered in Step 7: a "Wi-Fi Network Authentication Required" box that covers the display after a restart, and a Pi that drops off Raspberry Pi Connect. Both come from the Wi-Fi password not being stored in the connection profile.
+
+The Pi restarted or went offline for no obvious reason. First turn on logs that survive a reboot, so the next event leaves a record:
+
+```
+sudo mkdir -p /etc/systemd/journald.conf.d /var/log/journal && printf '[Journal]\nStorage=persistent\n' | sudo tee /etc/systemd/journald.conf.d/persistent.conf && sudo systemctl restart systemd-journald
+```
+
+After the next restart, run these. If the previous boot's log ends with no shutdown messages, power was cut or the Pi crashed. If it shows stopping or reboot lines, something asked for a reboot, and the lines above them say what:
+
+```
+journalctl --list-boots | tail -3
+sudo journalctl -b -1 -e --no-pager | tail -40
+vcgencmd get_throttled
+sudo dmesg -T | grep -i -E 'under-voltage|voltage|mmc|i/o error|ext4' | tail -20
+```
+
+- `get_throttled`: `0x0` means no power problem since boot. Anything else, such as `0x50005`, means under-voltage. Use the official 5V 3A supply, check the cable, and plug it straight into a wall outlet, not a TV USB port or a switched power strip.
+- Lines with `mmc` or `i/o error` point to the SD card.
+- The TV schedule cannot restart the Pi. It only sends HDMI-CEC standby and wake commands to the TV.
+
+To get the desktop taskbar back for one session, run this in the remote shell. The taskbar is stopped on purpose so a Wi-Fi password box cannot cover the display, so reboot when you are done. While it runs, the box can appear again:
+
+```
+WAYLAND_DISPLAY=wayland-0 XDG_RUNTIME_DIR=/run/user/$(id -u) wf-panel-pi >/dev/null 2>&1 &
+pkill chromium
+```
+
+Use a mouse and keyboard on the Pi, or Raspberry Pi Connect screen sharing. Run `sudo reboot` to return to the kiosk.
 
 ## Changing prayer times
 
