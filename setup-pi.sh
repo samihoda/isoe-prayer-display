@@ -342,6 +342,71 @@ else
   echo "==> no cec-client, skipping the TV on/off schedule"
 fi
 
+echo "==> self-healing: persistent logs, hardware watchdog, Wi-Fi power save off, network watchdog"
+mkdir -p /etc/systemd/journald.conf.d /var/log/journal
+printf '[Journal]\nStorage=persistent\n' > /etc/systemd/journald.conf.d/persistent.conf
+systemctl restart systemd-journald || true
+
+# A hung Pi reboots itself (Pi 4 hardware watchdog, applies after the next reboot).
+mkdir -p /etc/systemd/system.conf.d
+printf '[Manager]\nRuntimeWatchdogSec=15\nRebootWatchdogSec=2min\n' > /etc/systemd/system.conf.d/isoe-watchdog.conf
+
+# Wi-Fi power saving makes a Pi 4 drop off the network while it stays on.
+mkdir -p /etc/NetworkManager/conf.d
+printf '[connection]\nwifi.powersave = 2\n' > /etc/NetworkManager/conf.d/isoe-wifi-powersave.conf
+
+cat > "$APP/net-watchdog.sh" <<'NETWD'
+#!/bin/bash
+# Every 5 minutes: ping the router. After repeated failures, reset Wi-Fi, then
+# restart NetworkManager, then reboot (at most once every 2 hours).
+STATE=/var/lib/isoe-display
+mkdir -p "$STATE"
+up=$(cut -d. -f1 /proc/uptime)
+[ "$up" -lt 600 ] && exit 0
+gw=$(ip route show default | awk '/default/ {print $3; exit}')
+if [ -n "$gw" ] && ping -c 3 -W 3 "$gw" >/dev/null 2>&1; then
+  echo 0 > "$STATE/netfail"
+  exit 0
+fi
+n=$(( $(cat "$STATE/netfail" 2>/dev/null || echo 0) + 1 ))
+echo "$n" > "$STATE/netfail"
+logger -t isoe-net-watchdog "router not reachable (failure $n)"
+if [ "$n" -eq 1 ]; then
+  nmcli radio wifi off; sleep 3; nmcli radio wifi on
+elif [ "$n" -eq 2 ]; then
+  systemctl restart NetworkManager
+else
+  last=$(cat "$STATE/lastreboot" 2>/dev/null || echo 0)
+  now=$(date +%s)
+  if [ $((now - last)) -gt 7200 ]; then
+    echo "$now" > "$STATE/lastreboot"
+    echo 0 > "$STATE/netfail"
+    logger -t isoe-net-watchdog "still no network, rebooting"
+    systemctl reboot
+  fi
+fi
+NETWD
+chmod +x "$APP/net-watchdog.sh"
+
+cat > /etc/systemd/system/isoe-net-watchdog.service <<SVC
+[Unit]
+Description=ISOE display network watchdog
+[Service]
+Type=oneshot
+ExecStart=$APP/net-watchdog.sh
+SVC
+cat > /etc/systemd/system/isoe-net-watchdog.timer <<TMR
+[Unit]
+Description=Check the network every 5 minutes
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+TMR
+systemctl daemon-reload
+systemctl enable --now isoe-net-watchdog.timer
+
 cat <<DONE
 
 ==> done.
@@ -350,6 +415,8 @@ cat <<DONE
    update      $APP/update.sh          (timer: isoe-display-update.timer)
    TV schedule $APP/tv-schedule.py  (timer: isoe-display-tv.timer)
                check:  sudo $APP/tv-schedule.py --today
+
+   network     $APP/net-watchdog.sh  (timer: isoe-net-watchdog.timer)
 
    Reboot to start the kiosk:   sudo reboot
 

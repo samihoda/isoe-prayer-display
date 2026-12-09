@@ -111,6 +111,7 @@ What the script sets up:
 - A TV power schedule that runs every minute and follows the prayer timetable in the page.
 - Screen blanking and the mouse pointer turned off.
 - The desktop panel stopped at login. It is a Wi-Fi password agent, and a kiosk does not need it (see Step 7).
+- Self-healing: logs that survive a reboot, the Pi's hardware watchdog (a hung Pi reboots itself), Wi-Fi power saving turned off, and a network check every 5 minutes (see Keeping it running).
 - Screen rotation, if you set `ROTATE`, kept in place by a script that re-applies it whenever the TV drops and restores its HDMI link.
 
 ## Step 6. Check the display and rotation
@@ -186,7 +187,7 @@ The password box is shown by the desktop panel (`wf-panel-pi`), which acts as Ne
 echo "(sleep 8; pkill -f 'lwrespawn /usr/bin/wf-panel-pi'; pkill -x wf-panel-pi) &" >> ~/.config/labwc/autostart
 ```
 
-To get logs if the Wi-Fi ever drops, make the journal persistent: `sudo mkdir -p /etc/systemd/journald.conf.d /var/log/journal && printf '[Journal]\nStorage=persistent\n' | sudo tee /etc/systemd/journald.conf.d/persistent.conf && sudo systemctl restart systemd-journald`. A network cable avoids Wi-Fi problems altogether, so use one wherever the TV has a jack nearby.
+setup-pi.sh now makes the logs persistent. On a Pi installed earlier, either re-run setup-pi.sh or run this once: `sudo mkdir -p /etc/systemd/journald.conf.d /var/log/journal && printf '[Journal]\nStorage=persistent\n' | sudo tee /etc/systemd/journald.conf.d/persistent.conf && sudo systemctl restart systemd-journald`. A network cable avoids Wi-Fi problems altogether, so use one wherever the TV has a jack nearby.
 
 To add another Wi-Fi network, such as a backup hotspot, save it as its own connection with a lower priority than `isoe-wifi`. The Pi uses it only when the masjid network is not available. List what the Pi can see first, then add it:
 
@@ -301,6 +302,16 @@ pkill chromium
 
 Use a mouse and keyboard on the Pi, or Raspberry Pi Connect screen sharing. Run `sudo reboot` to return to the kiosk.
 
+If the Pi shows offline in Raspberry Pi Connect but the TV still shows the display and `uptime` on the Pi is long, only the Connect service is stuck. Check it, then sign out and in again. `signin` prints a link to open and approve. If that fails, reinstall it and sign in again:
+
+```
+rpi-connect status
+systemctl --user status rpi-connect --no-pager
+rpi-connect signout
+rpi-connect signin
+sudo apt install --reinstall rpi-connect
+```
+
 ## Changing prayer times
 
 Start (adhan) times are calculated. Iqamah times are set by the masjid. Both come from files in this repo, and `tools/gen-prayer-times.py` builds `index.html` from them. Nothing is fetched live, so the display still works with no internet.
@@ -338,5 +349,7 @@ The calculated adhan times match the board's original spreadsheet to within one 
 ## Keeping it running
 
 Nothing is needed day to day. Iqamah times change a few times a year and each Pi picks up the new page overnight. Keep the Pi on its own wall adapter so it can wake the TV, and shut it down properly (`sudo shutdown now`) rather than pulling the power when you can, since SD cards wear faster with hard power loss.
+
+**Self-healing.** setup-pi.sh installs three safety nets. The Pi's hardware watchdog reboots a Pi that hangs. Wi-Fi power saving is turned off, which is a common reason a Pi stays on but drops off the network. And every 5 minutes `isoe-net-watchdog.timer` pings the router: after one failure it resets Wi-Fi, after two it restarts NetworkManager, and after three (about 15 minutes) it reboots the Pi, at most once every 2 hours. It checks the router, not the internet, so an internet outage will not cause reboots. To see what it did, run `journalctl -t isoe-net-watchdog --no-pager | tail`. To add it to a Pi that is already installed, run the current setup-pi.sh again (with ROTATE set if the TV is vertical) and reboot. It does not cover Raspberry Pi Connect itself: if the Pi shows offline in Connect while the network is fine, see Troubleshooting.
 
 The current calendar runs to October 31, 2027. After that the display turns red and says the times need updating, and the TV schedule keeps the TV on so the warning is seen. Before then, build the next year: add the new year's iqamah rows to `config/iqamah-schedule.csv`, run `python3 tools/gen-prayer-times.py --start 2027-11-01 --days 365 --check` (old rows carry forward, so the check stops only if one no longer fits, for example a Fajr iqamah at or after sunrise), then run it again without `--check` and commit the result. Every Pi picks it up the next night.
